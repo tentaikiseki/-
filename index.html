@@ -1,0 +1,1909 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>天体軌跡シミュレーター</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+    }
+    canvas {
+      touch-action: none;
+    }
+    input[type="range"] {
+      height: 5px;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+  <div class="max-w-6xl mx-auto px-4 py-6 sm:px-6 lg:px-8 space-y-5">
+    <!-- Header -->
+    <header class="space-y-3 border-b border-slate-800 pb-5">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/40 flex items-center justify-center text-sky-400 font-bold text-lg">
+          ✦
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
+              天体軌跡シミュレーター
+            </h1>
+            <span class="px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-teal-500/15 text-teal-300 border border-teal-500/30">
+              3D全球・JST対応
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1">
+            観測地・時間帯・目標の地平座標 (Az, Alt)・銀河面回避条件を動的に変更して、天の川銀河面と太陽・月・惑星の通過を判定します
+          </p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="resetDefaultsBtn" type="button"
+          class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          初期値に戻す
+        </button>
+        <button id="recomputeBtn" type="button"
+          class="px-4 py-1.5 text-xs font-semibold rounded-lg bg-sky-600 hover:bg-sky-500 text-white shadow-sm shadow-sky-500/30 transition">
+          ▶ 再計算を実行
+        </button>
+      </div>
+    </header>
+
+    <!-- 1. 観測地情報 (Full-width horizontal card) -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold text-sky-400 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span>
+          1. 観測地情報
+        </h2>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-site="36.006687,138.185212,900,スワリカ" class="site-preset px-2.5 py-1 text-xs font-medium rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">スワリカ</button>
+          <button type="button" data-site="35.681111,139.766667,4,東京" class="site-preset px-2.5 py-1 text-xs font-medium rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">東京</button>
+          <button id="useGeoBtn" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md bg-emerald-900/70 hover:bg-emerald-800/80 text-emerald-200 border border-emerald-700/70 transition">📍 現在地を参照</button>
+        </div>
+      </div>
+
+      <div>
+        <label for="siteNameInput" class="block text-xs text-slate-400 mb-1.5">観測地名</label>
+        <input id="siteNameInput" type="text" value="スワリカ"
+          class="w-full rounded-lg bg-slate-950/70 border border-slate-700/80 px-3.5 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        <p id="geoStatus" class="hidden text-xs mt-1.5 text-emerald-400"></p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div>
+          <label for="latInput" class="block text-xs text-slate-400 mb-1.5">北緯 (°)</label>
+          <input id="latInput" type="number" step="0.0001" min="-90" max="90" value="36.006687"
+            class="w-full rounded-lg bg-slate-950/70 border border-slate-700/80 px-3 py-2 text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <input id="latRange" type="range" min="-90" max="90" step="0.1" value="36.0"
+            class="w-full mt-2 accent-sky-400 cursor-pointer" />
+        </div>
+        <div>
+          <label for="lonInput" class="block text-xs text-slate-400 mb-1.5">東経 (°)</label>
+          <input id="lonInput" type="number" step="0.0001" min="-180" max="180" value="138.185212"
+            class="w-full rounded-lg bg-slate-950/70 border border-slate-700/80 px-3 py-2 text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <input id="lonRange" type="range" min="-180" max="180" step="0.1" value="138.2"
+            class="w-full mt-2 accent-sky-400 cursor-pointer" />
+        </div>
+        <div>
+          <label for="elevInput" class="block text-xs text-slate-400 mb-1.5">標高 (m)</label>
+          <input id="elevInput" type="number" step="10" min="0" max="6000" value="900"
+            class="w-full rounded-lg bg-slate-950/70 border border-slate-700/80 px-3 py-2 text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <input id="elevRange" type="range" min="0" max="6000" step="10" value="900"
+            class="w-full mt-2 accent-emerald-400 cursor-pointer" />
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 観測期間 (JST / 日本時間) -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold text-sky-400 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span>
+          2. 観測期間 (JST / 日本時間)
+        </h2>
+        <div class="flex items-center gap-1.5">
+          <button id="extend6hBtn" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">+6時間</button>
+          <button id="extend24hBtn" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">+24時間</button>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="startInput" class="block text-xs text-slate-400 mb-1.5">開始日時 (JST)</label>
+          <input id="startInput" type="datetime-local" value="2027-01-01T00:00"
+            class="w-full rounded-lg bg-slate-950/70 border border-slate-700/80 px-3.5 py-2 text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <div>
+          <label for="endInput" class="block text-xs text-slate-400 mb-1.5">終了日時 (JST)</label>
+          <input id="endInput" type="datetime-local" value="2027-01-02T00:00"
+            class="w-full rounded-lg bg-slate-950/70 border border-slate-700/80 px-3.5 py-2 text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <div>
+          <label for="stepSelect" class="block text-xs text-slate-400 mb-1.5">サンプリング間隔</label>
+          <select id="stepSelect"
+            class="w-full rounded-lg bg-slate-950/70 border border-slate-700/80 px-3.5 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+            <option value="1">1分ごと</option>
+            <option value="5" selected>5分ごと</option>
+            <option value="10">10分ごと</option>
+            <option value="15">15分ごと</option>
+            <option value="30">30分ごと</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. ターゲット方向・許容離角・銀河面回避条件 -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold text-sky-400 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span>
+          3. ターゲット方向・許容離角・銀河面回避条件
+        </h2>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-dir="120,21" class="dir-preset px-2.5 py-1 text-xs rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">東南東 21°</button>
+          <button type="button" data-dir="0,45" class="dir-preset px-2.5 py-1 text-xs rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">北 45°</button>
+          <button type="button" data-dir="90,45" class="dir-preset px-2.5 py-1 text-xs rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">東 45°</button>
+          <button type="button" data-dir="180,45" class="dir-preset px-2.5 py-1 text-xs rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">南 45°</button>
+          <button type="button" data-dir="270,45" class="dir-preset px-2.5 py-1 text-xs rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">西 45°</button>
+          <button type="button" data-dir="0,90" class="dir-preset px-2.5 py-1 text-xs rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">天頂 90°</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div>
+          <label for="azInput" class="block text-xs text-slate-400 mb-1.5">方位角 Az (°) [真北=0, 東=90]</label>
+          <input id="azInput" type="number" step="1" min="0" max="360" value="120"
+            class="w-full rounded-lg bg-slate-950/70 border border-slate-700/80 px-3 py-2 text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <input id="azRange" type="range" min="0" max="360" step="1" value="120"
+            class="w-full mt-2 accent-sky-400 cursor-pointer" />
+        </div>
+        <div>
+          <label for="altInput" class="block text-xs text-slate-400 mb-1.5">高度 Alt (°) [地平=0, 天頂=90]</label>
+          <input id="altInput" type="number" step="0.5" min="0" max="90" value="21"
+            class="w-full rounded-lg bg-slate-950/70 border border-slate-700/80 px-3 py-2 text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <input id="altRange" type="range" min="0" max="90" step="0.5" value="21"
+            class="w-full mt-2 accent-sky-400 cursor-pointer" />
+        </div>
+        <div>
+          <label for="tolInput" class="block text-xs text-slate-400 mb-1.5">天体通過 許容離角 (°)</label>
+          <input id="tolInput" type="number" step="0.5" min="0.5" max="45" value="10"
+            class="w-full rounded-lg bg-slate-950/70 border border-slate-700/80 px-3 py-2 text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <input id="tolRange" type="range" min="0.5" max="45" step="0.5" value="10"
+            class="w-full mt-2 accent-cyan-400 cursor-pointer" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="avoidInput" class="block text-xs text-slate-400 mb-1.5">銀河面回避 銀緯 ±b (°)</label>
+          <input id="avoidInput" type="number" step="1" min="1" max="60" value="20"
+            class="w-full rounded-lg bg-slate-950/70 border border-slate-700/80 px-3 py-2 text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <input id="avoidRange" type="range" min="1" max="60" step="1" value="20"
+            class="w-full mt-2 accent-rose-400 cursor-pointer" />
+        </div>
+        <div>
+          <label for="minAltInput" class="block text-xs text-slate-400 mb-1.5">最低観測高度 (°)</label>
+          <input id="minAltInput" type="number" step="1" min="0" max="60" value="15"
+            class="w-full rounded-lg bg-slate-950/70 border border-slate-700/80 px-3 py-2 text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <input id="minAltRange" type="range" min="0" max="60" step="1" value="15"
+            class="w-full mt-2 accent-amber-400 cursor-pointer" />
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 観測天体の個別選択 -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-xl p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold text-sky-400 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span>
+          4. 観測天体の個別選択
+        </h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none mr-1">
+            <input id="showAllTrailsCheck" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500" />
+            全天体の軌跡を表示
+          </label>
+          <button id="selectAllBodiesBtn" type="button" class="px-2.5 py-1 text-xs rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">すべて選択</button>
+          <button id="clearAllBodiesBtn" type="button" class="px-2.5 py-1 text-xs rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">すべて解除</button>
+        </div>
+      </div>
+      <div id="bodyCheckboxGrid" class="flex flex-wrap gap-2"></div>
+    </section>
+
+    <!-- Error Banner -->
+    <div id="errorBanner" class="hidden rounded-lg bg-rose-950/70 border border-rose-700 px-4 py-2.5 text-xs text-rose-200"></div>
+
+    <!-- 5. 選択時刻の判定・ビジュアル解析 -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-sm font-semibold text-sky-400 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span>
+          5. 時刻コントロール・判定結果
+        </h2>
+        <div class="flex flex-wrap items-center gap-3">
+          <span id="currentTimeLabel" class="font-mono text-sm font-semibold text-white">--</span>
+          <span id="statusBadge"
+            class="px-3 py-1 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+            観測可能
+          </span>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+        <button id="playBtn" type="button"
+          class="px-4 py-1.5 text-xs font-semibold rounded-lg bg-sky-600 hover:bg-sky-500 text-white transition shrink-0">
+          再生 / 停止
+        </button>
+        <input id="timeSlider" type="range" min="0" max="100" value="0"
+          class="w-full accent-sky-400 cursor-pointer" />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div class="bg-slate-950/70 border border-slate-800 rounded-lg px-4 py-2.5 flex items-center justify-between">
+          <span class="text-slate-400">選択時刻の銀経 l / 銀緯 b</span>
+          <span id="galCoordReadout" class="font-mono text-sm font-semibold text-white">-- / --</span>
+        </div>
+        <div class="bg-slate-950/70 border border-slate-800 rounded-lg px-4 py-2.5 flex items-center justify-between">
+          <span class="text-slate-400">銀河面クリア割合 / 範囲内通過天体</span>
+          <span id="clearRatioReadout" class="font-mono text-sm font-semibold text-sky-300">--% / --</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Visuals -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- All-Sky 3D / 2D Map -->
+      <div class="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h3 class="text-sm font-semibold text-white">全天モデル (地平座標・全球)</h3>
+          <div class="flex items-center gap-1.5">
+            <button id="view3dBtn" type="button"
+              class="px-2.5 py-1 text-xs font-semibold rounded-md bg-sky-600 text-white transition">3D全球</button>
+            <button id="view2dBtn" type="button"
+              class="px-2.5 py-1 text-xs font-semibold rounded-md bg-slate-800 text-slate-300 hover:bg-slate-700 transition">2D極座標</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 mb-2">
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500/60 inline-block"></span>銀河面回避</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full border border-cyan-400 inline-block"></span>許容離角円</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-300 inline-block"></span>天体・軌跡</span>
+        </div>
+
+        <div id="sky3dWrapper" class="relative w-full aspect-square max-h-[430px] mx-auto rounded-lg overflow-hidden bg-slate-950 border border-slate-800/80">
+          <canvas id="sky3dCanvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+          <div id="sky3dTooltip" class="pointer-events-none hidden absolute z-20 rounded-lg bg-slate-950/95 border border-slate-700 px-2.5 py-1.5 text-[11px] leading-snug text-slate-100 shadow-lg whitespace-nowrap"></div>
+          <div class="pointer-events-none absolute bottom-2 left-2 right-2 flex justify-between text-[10px] text-slate-400 bg-slate-950/65 px-2 py-1 rounded">
+            <span>ドラッグ: 全球回転 / ホバー: 天体名・座標表示 / ホイール: ズーム</span>
+            <span id="elevReadout">標高 900m</span>
+          </div>
+        </div>
+
+        <div id="sky2dWrapper" class="hidden relative w-full aspect-square max-h-[430px] mx-auto">
+          <canvas id="skyCanvas" class="w-full h-full cursor-crosshair rounded-lg"></canvas>
+          <div id="sky2dTooltip" class="pointer-events-none hidden absolute z-20 rounded-lg bg-slate-950/95 border border-slate-700 px-2.5 py-1.5 text-[11px] leading-snug text-slate-100 shadow-lg whitespace-nowrap"></div>
+        </div>
+
+        <p id="selectedTrailNote" class="text-[11px] text-slate-400 mt-2 text-center">
+          右下の天体サマリー行をクリックすると、その天体の軌跡を強調表示します
+        </p>
+      </div>
+
+      <!-- Right Column: Chart + Tabs -->
+      <div class="lg:col-span-7 flex flex-col gap-5">
+        <!-- Tabs for Summary -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex-1 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5 mb-3">
+            <div class="flex items-center gap-2">
+              <button id="tabBodiesBtn" type="button"
+                class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-sky-600 text-white transition">
+                天体通過サマリー
+              </button>
+              <button id="tabMwBtn" type="button"
+                class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+                銀河面通過時間帯
+              </button>
+            </div>
+            <span id="hitCountBadge" class="text-xs text-slate-400">判定中...</span>
+          </div>
+
+          <!-- Bodies Table -->
+          <div id="bodiesPanel" class="overflow-x-auto max-h-64 overflow-y-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
+                <tr>
+                  <th class="py-2 pr-3">天体</th>
+                  <th class="py-2 pr-3 text-right">最小離角</th>
+                  <th class="py-2 pr-3">最接近時刻 (JST)</th>
+                  <th class="py-2 pr-3">最接近位置 (Alt / Az)</th>
+                  <th class="py-2">通過判定 / 時間帯</th>
+                </tr>
+              </thead>
+              <tbody id="bodiesTableBody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+
+          <!-- Milky Way Intervals -->
+          <div id="mwPanel" class="hidden space-y-2 max-h-64 overflow-y-auto pr-1 text-xs">
+            <div id="intervalsContainer" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom: お問い合わせフォーム（管理者のみ確認可能） -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-xl p-5 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-sm font-semibold text-sky-400 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span>
+            お問い合わせ・観測メモ送信フォーム
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">
+            送信された内容は管理者のスプレッドシートへ直接送信されます
+          </p>
+        </div>
+      </div>
+
+      <!-- Public Submission Form -->
+      <form id="inquiryForm" class="space-y-3">
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <label for="inqMessage" class="block text-xs text-slate-400">お問い合わせ内容</label>
+            <button id="voiceInputBtn" type="button"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              <span>🎤</span>
+              <span id="voiceInputLabel">音声入力</span>
+            </button>
+          </div>
+          <textarea id="inqMessage" rows="3" required placeholder="内容をご記入ください（音声入力ボタンでも入力できます）"
+            class="w-full rounded-lg bg-slate-950/70 border border-slate-700/80 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+          <p id="voiceStatus" class="hidden text-xs mt-1 text-sky-300"></p>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span id="inqFeedback" class="text-xs text-emerald-400 hidden"></span>
+          <button id="inqSubmitBtn" type="submit"
+            class="ml-auto px-4 py-2 text-xs font-semibold rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white transition">
+            送信する
+          </button>
+        </div>
+      </form>
+
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const DEG = Math.PI / 180;
+      const RAD = 180 / Math.PI;
+      const JST_OFFSET_MS = 9 * 3600 * 1000;
+
+      // IAU 1958 Galactic coordinate constants in J2000
+      const GNP_RA = 192.85948 * DEG;
+      const GNP_DEC = 27.12825 * DEG;
+      const L_NCP = 122.93192 * DEG;
+
+      // Standish (1992) J2000 Keplerian elements
+      const PLANET_ELEMENTS = {
+        '地球':   { a: [1.00000261, 0.00000562], e: [0.01671123, -0.00004392], I: [-0.00001531, -0.01294668], L: [100.46457166, 35999.37244981], wbar: [102.93768193, 0.32327364], node: [0.0, 0.0] },
+        '水星':   { a: [0.38709927, 0.00000037], e: [0.20563593, 0.00001906], I: [7.00497902, -0.00594749], L: [252.25032350, 149472.67411175], wbar: [77.45779628, 0.16047689], node: [48.33076593, -0.12534081] },
+        '金星':   { a: [0.72333566, 0.00000390], e: [0.00677672, -0.00004107], I: [3.39467605, -0.00078890], L: [181.97909950, 58517.81538729], wbar: [131.60246718, 0.00268329], node: [76.67984255, -0.27769418] },
+        '火星':   { a: [1.52371034, 0.00001847], e: [0.09339410, 0.00007882], I: [1.84969142, -0.00813131], L: [-4.55343205, 19140.30268499], wbar: [-23.94362959, 0.44441088], node: [49.55953891, -0.29257343] },
+        '木星':   { a: [5.20288700, -0.00011607], e: [0.04838624, -0.00013253], I: [1.30439695, -0.00183714], L: [34.39644051, 3034.74612775], wbar: [14.72847983, 0.21252668], node: [100.47390909, 0.20469106] },
+        '土星':   { a: [9.53667594, -0.00125060], e: [0.05386179, -0.00050991], I: [2.48599187, 0.00193609], L: [49.95424423, 1222.49362201], wbar: [92.59887831, -0.41897216], node: [113.66242448, -0.28867794] },
+        '天王星': { a: [19.18916464, -0.00196176], e: [0.04725744, -0.00004397], I: [0.77263783, -0.00242939], L: [313.23810451, 428.48202785], wbar: [170.95427630, 0.40805281], node: [74.01692503, 0.04240589] },
+        '海王星': { a: [30.06992276, 0.00026291], e: [0.00859048, 0.00005105], I: [1.77004347, 0.00035372], L: [-55.12002969, 218.45945325], wbar: [44.96476227, -0.32241464], node: [131.78422574, -0.00508664] }
+      };
+
+      const MAJOR_STARS = [
+        { name: 'Sirius',     ra: 101.2872, dec: -16.7161, color: '#93c5fd' },
+        { name: 'Betelgeuse', ra: 88.7929,  dec: 7.4071,   color: '#fca5a5' },
+        { name: 'Rigel',      ra: 78.6345,  dec: -8.2016,  color: '#bfdbfe' },
+        { name: 'Aldebaran',  ra: 68.9802,  dec: 16.5093,  color: '#fdba74' },
+        { name: 'Procyon',    ra: 114.8255, dec: 5.2250,   color: '#fef08a' },
+        { name: 'Polaris',    ra: 37.9546,  dec: 89.2641,  color: '#fde68a' },
+        { name: 'Vega',       ra: 279.2347, dec: 38.7837,  color: '#bae6fd' },
+        { name: 'Altair',     ra: 297.6958, dec: 8.8683,   color: '#e0f2fe' }
+      ];
+
+      const BODY_COLORS = {
+        '太陽': '#fbbf24',
+        '月': '#e2e8f0',
+        '水星': '#cbd5e1',
+        '金星': '#fef08a',
+        '火星': '#f87171',
+        '木星': '#fdba74',
+        '土星': '#fde68a',
+        '天王星': '#67e8f9',
+        '海王星': '#60a5fa'
+      };
+
+      // DOM elements
+      const siteNameInput = document.getElementById('siteNameInput');
+      const latInput = document.getElementById('latInput');
+      const latRange = document.getElementById('latRange');
+      const lonInput = document.getElementById('lonInput');
+      const lonRange = document.getElementById('lonRange');
+      const elevInput = document.getElementById('elevInput');
+      const elevRange = document.getElementById('elevRange');
+      const startInput = document.getElementById('startInput');
+      const endInput = document.getElementById('endInput');
+      const stepSelect = document.getElementById('stepSelect');
+      const showAllTrailsCheck = document.getElementById('showAllTrailsCheck');
+      const azInput = document.getElementById('azInput');
+      const azRange = document.getElementById('azRange');
+      const altInput = document.getElementById('altInput');
+      const altRange = document.getElementById('altRange');
+      const tolInput = document.getElementById('tolInput');
+      const tolRange = document.getElementById('tolRange');
+      const avoidInput = document.getElementById('avoidInput');
+      const avoidRange = document.getElementById('avoidRange');
+      const minAltInput = document.getElementById('minAltInput');
+      const minAltRange = document.getElementById('minAltRange');
+
+      const useGeoBtn = document.getElementById('useGeoBtn');
+      const geoStatus = document.getElementById('geoStatus');
+      const resetDefaultsBtn = document.getElementById('resetDefaultsBtn');
+      const recomputeBtn = document.getElementById('recomputeBtn');
+      const extend6hBtn = document.getElementById('extend6hBtn');
+      const extend24hBtn = document.getElementById('extend24hBtn');
+
+      const timeSlider = document.getElementById('timeSlider');
+      const playBtn = document.getElementById('playBtn');
+      const currentTimeLabel = document.getElementById('currentTimeLabel');
+      const statusBadge = document.getElementById('statusBadge');
+      const galCoordReadout = document.getElementById('galCoordReadout');
+      const clearRatioReadout = document.getElementById('clearRatioReadout');
+      const elevReadout = document.getElementById('elevReadout');
+      const intervalsContainer = document.getElementById('intervalsContainer');
+      const bodiesTableBody = document.getElementById('bodiesTableBody');
+      const hitCountBadge = document.getElementById('hitCountBadge');
+      const tabBodiesBtn = document.getElementById('tabBodiesBtn');
+      const tabMwBtn = document.getElementById('tabMwBtn');
+      const bodiesPanel = document.getElementById('bodiesPanel');
+      const mwPanel = document.getElementById('mwPanel');
+      const selectedTrailNote = document.getElementById('selectedTrailNote');
+      const errorBanner = document.getElementById('errorBanner');
+
+      const view3dBtn = document.getElementById('view3dBtn');
+      const view2dBtn = document.getElementById('view2dBtn');
+      const sky3dWrapper = document.getElementById('sky3dWrapper');
+      const sky2dWrapper = document.getElementById('sky2dWrapper');
+      const sky3dCanvas = document.getElementById('sky3dCanvas');
+      const sky3dTooltip = document.getElementById('sky3dTooltip');
+      const skyCanvas = document.getElementById('skyCanvas');
+      const sky2dTooltip = document.getElementById('sky2dTooltip');
+      let last2DBodyPoints = [];
+
+      let records = [];
+      let bodySummary = [];
+      let selectedBodyName = null;
+      let playTimer = null;
+      let viewMode = '3d';
+
+      const SLIDER_PAIRS = [
+        [latInput, latRange],
+        [lonInput, lonRange],
+        [elevInput, elevRange],
+        [azInput, azRange],
+        [altInput, altRange],
+        [tolInput, tolRange],
+        [avoidInput, avoidRange],
+        [minAltInput, minAltRange],
+      ];
+      SLIDER_PAIRS.forEach(([numEl, rngEl]) => {
+        rngEl.addEventListener('input', () => {
+          numEl.value = rngEl.value;
+          recompute();
+        });
+        numEl.addEventListener('input', () => {
+          if (numEl.value !== '') rngEl.value = numEl.value;
+          recompute();
+        });
+      });
+
+      function syncAllSlidersFromInputs() {
+        SLIDER_PAIRS.forEach(([numEl, rngEl]) => {
+          rngEl.value = numEl.value;
+        });
+      }
+
+      function parseJstLocal(val) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(val);
+        if (!m) return NaN;
+        return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - JST_OFFSET_MS;
+      }
+
+      function toDatetimeLocalJst(utcMs) {
+        const d = new Date(utcMs + JST_OFFSET_MS);
+        const yyyy = d.getUTCFullYear();
+        const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const dd = String(d.getUTCDate()).padStart(2, '0');
+        const hh = String(d.getUTCHours()).padStart(2, '0');
+        const mi = String(d.getUTCMinutes()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}T${hh}:${mi}`;
+      }
+
+      function formatJst(utcMs, mode = 'full') {
+        const d = new Date(utcMs + JST_OFFSET_MS);
+        const yyyy = d.getUTCFullYear();
+        const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const dd = String(d.getUTCDate()).padStart(2, '0');
+        const hh = String(d.getUTCHours()).padStart(2, '0');
+        const mi = String(d.getUTCMinutes()).padStart(2, '0');
+        if (mode === 'time') return `${hh}:${mi}`;
+        if (mode === 'short') return `${mm}-${dd} ${hh}:${mi}`;
+        return `${yyyy}-${mm}-${dd} ${hh}:${mi}`;
+      }
+
+      function lstRad(utcMs, lonDeg) {
+        const jd = utcMs / 86400000 + 2440587.5;
+        const d = jd - 2451545.0;
+        let gmstDeg = 280.46061837 + 360.98564736629 * d;
+        gmstDeg = ((gmstDeg % 360) + 360) % 360;
+        return ((gmstDeg + lonDeg) % 360 + 360) % 360 * DEG;
+      }
+
+      function equatorialToHorizon(utcMs, latDeg, lonDeg, raRad, decRad) {
+        const lat = latDeg * DEG;
+        const ha = lstRad(utcMs, lonDeg) - raRad;
+        const sinAlt = Math.sin(decRad) * Math.sin(lat) + Math.cos(decRad) * Math.cos(lat) * Math.cos(ha);
+        const alt = Math.asin(Math.max(-1, Math.min(1, sinAlt)));
+
+        const yAz = -Math.sin(ha) * Math.cos(decRad);
+        const xAz = Math.sin(decRad) * Math.cos(lat) - Math.cos(decRad) * Math.sin(lat) * Math.cos(ha);
+        let az = Math.atan2(yAz, xAz) * RAD;
+        az = ((az % 360) + 360) % 360;
+        return { az, alt: alt * RAD };
+      }
+
+      function horizonToGalactic(utcMs, latDeg, lonDeg, azDeg, altDeg) {
+        const lat = latDeg * DEG;
+        const az = azDeg * DEG;
+        const alt = altDeg * DEG;
+
+        const sinDec = Math.sin(alt) * Math.sin(lat) + Math.cos(alt) * Math.cos(lat) * Math.cos(az);
+        const dec = Math.asin(Math.max(-1, Math.min(1, sinDec)));
+
+        const yHa = -Math.sin(az) * Math.cos(alt);
+        const xHa = Math.cos(lat) * Math.sin(alt) - Math.sin(lat) * Math.cos(alt) * Math.cos(az);
+        const ha = Math.atan2(yHa, xHa);
+        const ra = lstRad(utcMs, lonDeg) - ha;
+
+        const sinB = Math.sin(dec) * Math.sin(GNP_DEC) +
+          Math.cos(dec) * Math.cos(GNP_DEC) * Math.cos(ra - GNP_RA);
+        const b = Math.asin(Math.max(-1, Math.min(1, sinB)));
+
+        const yL = Math.cos(dec) * Math.sin(ra - GNP_RA);
+        const xL = Math.sin(dec) * Math.cos(GNP_DEC) -
+          Math.cos(dec) * Math.sin(GNP_DEC) * Math.cos(ra - GNP_RA);
+        let l = L_NCP - Math.atan2(yL, xL);
+        l = ((l * RAD) % 360 + 360) % 360;
+        return { l, b: b * RAD };
+      }
+
+      function galacticToHorizon(utcMs, latDeg, lonDeg, lDeg, bDeg) {
+        const l = lDeg * DEG;
+        const b = bDeg * DEG;
+        const sinDec = Math.sin(b) * Math.sin(GNP_DEC) +
+          Math.cos(b) * Math.cos(GNP_DEC) * Math.cos(L_NCP - l);
+        const dec = Math.asin(Math.max(-1, Math.min(1, sinDec)));
+
+        const yRa = Math.cos(b) * Math.sin(L_NCP - l);
+        const xRa = Math.sin(b) * Math.cos(GNP_DEC) -
+          Math.cos(b) * Math.sin(GNP_DEC) * Math.cos(L_NCP - l);
+        const ra = GNP_RA + Math.atan2(yRa, xRa);
+        return equatorialToHorizon(utcMs, latDeg, lonDeg, ra, dec);
+      }
+
+      function helioEclipticXYZ(name, T) {
+        const el = PLANET_ELEMENTS[name];
+        const a = el.a[0] + el.a[1] * T;
+        const e = el.e[0] + el.e[1] * T;
+        const I = (el.I[0] + el.I[1] * T) * DEG;
+        const L = (el.L[0] + el.L[1] * T) * DEG;
+        const wbar = (el.wbar[0] + el.wbar[1] * T) * DEG;
+        const node = (el.node[0] + el.node[1] * T) * DEG;
+        const w = wbar - node;
+        let M = (L - wbar) % (2 * Math.PI);
+        if (M > Math.PI) M -= 2 * Math.PI;
+        if (M < -Math.PI) M += 2 * Math.PI;
+
+        let E = M + e * Math.sin(M);
+        for (let k = 0; k < 6; k++) {
+          const dE = (M - (E - e * Math.sin(E))) / (1 - e * Math.cos(E));
+          E += dE;
+        }
+        const xp = a * (Math.cos(E) - e);
+        const yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
+
+        const cw = Math.cos(w), sw = Math.sin(w);
+        const co = Math.cos(node), so = Math.sin(node);
+        const ci = Math.cos(I), si = Math.sin(I);
+
+        return {
+          x: (cw * co - sw * so * ci) * xp + (-sw * co - cw * so * ci) * yp,
+          y: (cw * so + sw * co * ci) * xp + (-sw * so + cw * co * ci) * yp,
+          z: (sw * si) * xp + (cw * si) * yp,
+        };
+      }
+
+      function planetEquatorial(name, utcMs) {
+        const jd = utcMs / 86400000 + 2440587.5;
+        const T = (jd - 2451545.0) / 36525.0;
+        const eps = (23.439291 - 0.0130042 * T) * DEG;
+        const earth = helioEclipticXYZ('地球', T);
+
+        let gx, gy, gz;
+        if (name === '太陽') {
+          gx = -earth.x; gy = -earth.y; gz = -earth.z;
+        } else {
+          const p = helioEclipticXYZ(name, T);
+          gx = p.x - earth.x; gy = p.y - earth.y; gz = p.z - earth.z;
+        }
+
+        const xEq = gx;
+        const yEq = gy * Math.cos(eps) - gz * Math.sin(eps);
+        const zEq = gy * Math.sin(eps) + gz * Math.cos(eps);
+        const ra = Math.atan2(yEq, xEq);
+        const dec = Math.asin(Math.max(-1, Math.min(1, zEq / Math.hypot(xEq, yEq, zEq))));
+        return { ra, dec };
+      }
+
+      function moonHorizon(utcMs, latDeg, lonDeg) {
+        const jd = utcMs / 86400000 + 2440587.5;
+        const d = jd - 2451545.0;
+        const T = d / 36525.0;
+        const eps = (23.439291 - 0.0130042 * T) * DEG;
+
+        const L0 = (218.3164 + 13.17639648 * d) * DEG;
+        const M = (134.9634 + 13.06499295 * d) * DEG;
+        const Ms = (357.5291 + 0.98560028 * d) * DEG;
+        const D = (297.8502 + 12.19074912 * d) * DEG;
+        const F = (93.2720 + 13.22935024 * d) * DEG;
+
+        const lon = L0 + (
+          6.289 * Math.sin(M) + 1.274 * Math.sin(2 * D - M) + 0.658 * Math.sin(2 * D) +
+          0.214 * Math.sin(2 * M) - 0.186 * Math.sin(Ms) - 0.114 * Math.sin(2 * F)
+        ) * DEG;
+        const lat = (
+          5.128 * Math.sin(F) + 0.281 * Math.sin(M + F) +
+          0.278 * Math.sin(M - F) + 0.173 * Math.sin(2 * D - F)
+        ) * DEG;
+
+        const xe = Math.cos(lat) * Math.cos(lon);
+        const ye = Math.cos(lat) * Math.sin(lon);
+        const ze = Math.sin(lat);
+
+        const xEq = xe;
+        const yEq = ye * Math.cos(eps) - ze * Math.sin(eps);
+        const zEq = ye * Math.sin(eps) + ze * Math.cos(eps);
+        const ra = Math.atan2(yEq, xEq);
+        const dec = Math.asin(Math.max(-1, Math.min(1, zEq)));
+
+        const hz = equatorialToHorizon(utcMs, latDeg, lonDeg, ra, dec);
+        const distRe = 60.27 - 3.30 * Math.cos(M);
+        const parallaxDeg = Math.asin(1 / distRe) * RAD * Math.cos(hz.alt * DEG);
+        return { az: hz.az, alt: hz.alt - parallaxDeg };
+      }
+
+      function computeBodyHorizon(bodySpec, utcMs, latDeg, lonDeg) {
+        if (bodySpec.type === 'moon') return moonHorizon(utcMs, latDeg, lonDeg);
+        if (bodySpec.type === 'star') return equatorialToHorizon(utcMs, latDeg, lonDeg, bodySpec.ra * DEG, bodySpec.dec * DEG);
+        const eq = planetEquatorial(bodySpec.name, utcMs);
+        return equatorialToHorizon(utcMs, latDeg, lonDeg, eq.ra, eq.dec);
+      }
+
+      function calcAngularDistance(az1Deg, alt1Deg, az2Deg, alt2Deg) {
+        const a1 = alt1Deg * DEG;
+        const a2 = alt2Deg * DEG;
+        const dAz = (az1Deg - az2Deg) * DEG;
+        const cosD = Math.sin(a1) * Math.sin(a2) + Math.cos(a1) * Math.cos(a2) * Math.cos(dAz);
+        return Math.acos(Math.max(-1, Math.min(1, cosD))) * RAD;
+      }
+
+      function getParams() {
+        return {
+          lat: parseFloat(latInput.value) || 0,
+          lon: parseFloat(lonInput.value) || 0,
+          elev: Math.max(0, parseFloat(elevInput.value) || 0),
+          startMs: parseJstLocal(startInput.value),
+          endMs: parseJstLocal(endInput.value),
+          stepMin: parseInt(stepSelect.value, 10) || 5,
+          showAllTrails: showAllTrailsCheck.checked,
+          az: ((parseFloat(azInput.value) || 0) % 360 + 360) % 360,
+          alt: Math.max(0, Math.min(90, parseFloat(altInput.value) || 0)),
+          tol: Math.max(0.5, Math.min(45, parseFloat(tolInput.value) || 10)),
+          avoid: Math.max(0, Math.min(89, parseFloat(avoidInput.value) || 20)),
+          minAlt: Math.max(0, Math.min(89, parseFloat(minAltInput.value) || 15)),
+        };
+      }
+
+      // ======================== Individual Body Selection ========================
+      const ALL_BODIES = [
+        { name: '太陽', type: 'planet', color: BODY_COLORS['太陽'] },
+        { name: '月', type: 'moon', color: BODY_COLORS['月'] },
+        { name: '水星', type: 'planet', color: BODY_COLORS['水星'] },
+        { name: '金星', type: 'planet', color: BODY_COLORS['金星'] },
+        { name: '火星', type: 'planet', color: BODY_COLORS['火星'] },
+        { name: '木星', type: 'planet', color: BODY_COLORS['木星'] },
+        { name: '土星', type: 'planet', color: BODY_COLORS['土星'] },
+        { name: '天王星', type: 'planet', color: BODY_COLORS['天王星'] },
+        { name: '海王星', type: 'planet', color: BODY_COLORS['海王星'] },
+      ];
+      const enabledBodyNames = new Set(ALL_BODIES.map(b => b.name));
+
+      const bodyCheckboxGrid = document.getElementById('bodyCheckboxGrid');
+      const selectAllBodiesBtn = document.getElementById('selectAllBodiesBtn');
+      const clearAllBodiesBtn = document.getElementById('clearAllBodiesBtn');
+
+      function renderBodyCheckboxes() {
+        bodyCheckboxGrid.innerHTML = ALL_BODIES.map(b => {
+          const checked = enabledBodyNames.has(b.name);
+          const cls = checked
+            ? 'bg-slate-800 border-sky-500/60 text-white'
+            : 'bg-slate-950/60 border-slate-800 text-slate-500';
+          return `
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer select-none transition ${cls}">
+              <input type="checkbox" data-body-toggle="${b.name}" ${checked ? 'checked' : ''} class="rounded border-slate-600 bg-slate-800 text-sky-500 focus:ring-sky-500" />
+              <span class="w-2 h-2 rounded-full inline-block" style="background:${b.color}"></span>
+              <span>${b.name}</span>
+            </label>
+          `;
+        }).join('');
+      }
+
+      bodyCheckboxGrid.addEventListener('change', e => {
+        const cb = e.target.closest('input[data-body-toggle]');
+        if (!cb) return;
+        const name = cb.dataset.bodyToggle;
+        if (cb.checked) enabledBodyNames.add(name);
+        else enabledBodyNames.delete(name);
+        renderBodyCheckboxes();
+        recompute();
+      });
+
+      selectAllBodiesBtn.addEventListener('click', () => {
+        ALL_BODIES.forEach(b => enabledBodyNames.add(b.name));
+        renderBodyCheckboxes();
+        recompute();
+      });
+      clearAllBodiesBtn.addEventListener('click', () => {
+        enabledBodyNames.clear();
+        renderBodyCheckboxes();
+        recompute();
+      });
+
+      function getActiveBodies() {
+        return ALL_BODIES.filter(b => enabledBodyNames.has(b.name));
+      }
+
+      function formatBodyTooltipHtml(info) {
+        const subBadge = info.alt < 0
+          ? ' <span class="ml-1 px-1 py-0.5 text-[9px] rounded bg-slate-800 text-slate-400">地平線下</span>'
+          : '';
+        return `
+          <div class="font-semibold text-white flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full inline-block" style="background:${info.color}"></span>
+            <span>${info.name}</span>${subBadge}
+          </div>
+          <div class="font-mono text-[10px] text-slate-300 mt-0.5">
+            高度 Alt: ${info.alt.toFixed(2)}° / 方位角 Az: ${info.az.toFixed(2)}°
+          </div>
+        `;
+      }
+
+      function positionTooltip(el, wrapper, clientX, clientY) {
+        const rect = wrapper.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        el.classList.remove('hidden');
+        const tw = el.offsetWidth || 180;
+        const th = el.offsetHeight || 56;
+        let left = x + 12;
+        let top = y - th - 10;
+        if (left + tw > rect.width - 8) left = Math.max(8, x - tw - 12);
+        if (top < 8) top = Math.min(rect.height - th - 8, y + 14);
+        el.style.left = `${left}px`;
+        el.style.top = `${top}px`;
+      }
+
+      // ======================== 3D Full Celestial Sphere (Three.js) ========================
+      let threeState = null;
+
+      function azAltToVec3(azDeg, altDeg, radius = 1.0) {
+        const az = azDeg * DEG;
+        const alt = altDeg * DEG;
+        const c = Math.cos(alt);
+        return new THREE.Vector3(
+          radius * c * Math.sin(az),
+          radius * Math.sin(alt),
+          -radius * c * Math.cos(az)
+        );
+      }
+
+      function makeTextSprite(text, color = '#cbd5e1') {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 48;
+        const ctx = c.getContext('2d');
+        ctx.font = 'bold 24px Inter, sans-serif';
+        ctx.fillStyle = color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 64, 24);
+        const tex = new THREE.CanvasTexture(c);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(0.28, 0.11, 1);
+        return sprite;
+      }
+
+      function initThreeScene() {
+        if (typeof THREE === 'undefined') return null;
+        try {
+          const renderer = new THREE.WebGLRenderer({ canvas: sky3dCanvas, antialias: true, alpha: true });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+          const scene = new THREE.Scene();
+          const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 20);
+
+          const state = {
+            renderer,
+            scene,
+            camera,
+            yaw: 0.45,
+            pitch: 0.35,
+            dist: 3.1,
+            domeMesh: null,
+            dynamicGroup: new THREE.Group(),
+          };
+          scene.add(state.dynamicGroup);
+
+          const domeGeo = new THREE.SphereGeometry(1.0, 64, 48, 0, Math.PI * 2, 0, Math.PI);
+          const count = domeGeo.attributes.position.count;
+          domeGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+          const domeMat = new THREE.MeshBasicMaterial({
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.34,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          });
+          state.domeMesh = new THREE.Mesh(domeGeo, domeMat);
+          scene.add(state.domeMesh);
+
+          const groundGeo = new THREE.CircleGeometry(1.0, 64);
+          groundGeo.rotateX(-Math.PI / 2);
+          const groundMat = new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+          scene.add(new THREE.Mesh(groundGeo, groundMat));
+
+          [-60, -30, 0, 30, 60].forEach(alt => {
+            const pts = [];
+            for (let az = 0; az <= 360; az += 4) pts.push(azAltToVec3(az, alt, 1.002));
+            const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+            const lineMat = new THREE.LineBasicMaterial({
+              color: alt === 0 ? 0x94a3b8 : 0x334155,
+              transparent: true,
+              opacity: alt === 0 ? 0.85 : 0.45,
+            });
+            scene.add(new THREE.Line(lineGeo, lineMat));
+          });
+
+          [
+            { az: 0, alt: 0, label: 'N (0°)', col: '#38bdf8', r: 1.13 },
+            { az: 90, alt: 0, label: 'E (90°)', col: '#cbd5e1', r: 1.13 },
+            { az: 180, alt: 0, label: 'S (180°)', col: '#cbd5e1', r: 1.13 },
+            { az: 270, alt: 0, label: 'W (270°)', col: '#cbd5e1', r: 1.13 },
+            { az: 0, alt: 90, label: '天頂', col: '#94a3b8', r: 1.09 },
+            { az: 0, alt: -90, label: '天底', col: '#64748b', r: 1.09 },
+          ].forEach(dir => {
+            const sp = makeTextSprite(dir.label, dir.col);
+            sp.position.copy(azAltToVec3(dir.az, dir.alt, dir.r));
+            scene.add(sp);
+          });
+
+          function updateCamera() {
+            const cp = Math.cos(state.pitch);
+            camera.position.set(
+              state.dist * cp * Math.sin(state.yaw),
+              state.dist * Math.sin(state.pitch),
+              state.dist * cp * Math.cos(state.yaw)
+            );
+            camera.lookAt(0, 0, 0);
+          }
+          state.updateCamera = updateCamera;
+          updateCamera();
+
+          let drag = false, lastX = 0, lastY = 0;
+          sky3dCanvas.addEventListener('pointerdown', e => {
+            drag = true;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            sky3dCanvas.setPointerCapture(e.pointerId);
+          });
+          state.bodyHitMeshes = [];
+          const raycaster = new THREE.Raycaster();
+          const pointerNdc = new THREE.Vector2();
+
+          sky3dCanvas.addEventListener('pointermove', e => {
+            if (drag) {
+              sky3dTooltip.classList.add('hidden');
+              const dx = e.clientX - lastX;
+              const dy = e.clientY - lastY;
+              lastX = e.clientX;
+              lastY = e.clientY;
+              state.yaw -= dx * 0.008;
+              state.pitch = Math.max(-1.48, Math.min(1.48, state.pitch + dy * 0.008));
+              updateCamera();
+              renderer.render(scene, camera);
+              return;
+            }
+            if (!state.bodyHitMeshes.length) {
+              sky3dTooltip.classList.add('hidden');
+              return;
+            }
+            const rect = sky3dCanvas.getBoundingClientRect();
+            pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pointerNdc, camera);
+            const hits = raycaster.intersectObjects(state.bodyHitMeshes, false);
+            if (hits.length > 0 && hits[0].object.userData && hits[0].object.userData.name) {
+              sky3dCanvas.style.cursor = 'pointer';
+              sky3dTooltip.innerHTML = formatBodyTooltipHtml(hits[0].object.userData);
+              positionTooltip(sky3dTooltip, sky3dWrapper, e.clientX, e.clientY);
+            } else {
+              sky3dCanvas.style.cursor = 'grab';
+              sky3dTooltip.classList.add('hidden');
+            }
+          });
+          sky3dCanvas.addEventListener('pointerleave', () => {
+            sky3dTooltip.classList.add('hidden');
+            sky3dCanvas.style.cursor = 'grab';
+          });
+          sky3dCanvas.addEventListener('pointerup', () => { drag = false; });
+          sky3dCanvas.addEventListener('pointercancel', () => { drag = false; });
+          sky3dCanvas.addEventListener('wheel', e => {
+            e.preventDefault();
+            state.dist = Math.max(1.6, Math.min(5.2, state.dist + e.deltaY * 0.002));
+            updateCamera();
+            renderer.render(scene, camera);
+          }, { passive: false });
+
+          return state;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function drawSky3D(activeIdx, utcMs, p) {
+        if (!threeState) return;
+        const { renderer, scene, camera, domeMesh, dynamicGroup } = threeState;
+        const rect = sky3dWrapper.getBoundingClientRect();
+        const w = Math.max(100, Math.round(rect.width));
+        const h = Math.max(100, Math.round(rect.height));
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+
+        const threshold = p.avoid;
+
+        const posAttr = domeMesh.geometry.attributes.position;
+        const colAttr = domeMesh.geometry.attributes.color;
+        for (let i = 0; i < posAttr.count; i++) {
+          const x = posAttr.getX(i);
+          const y = posAttr.getY(i);
+          const z = posAttr.getZ(i);
+          const r = Math.hypot(x, y, z) || 1;
+          const altDeg = Math.asin(Math.max(-1, Math.min(1, y / r))) * RAD;
+          let azDeg = Math.atan2(x, -z) * RAD;
+          azDeg = ((azDeg % 360) + 360) % 360;
+          const gal = horizonToGalactic(utcMs, p.lat, p.lon, azDeg, altDeg);
+          const inGal = Math.abs(gal.b) <= threshold;
+          const belowMin = altDeg < p.minAlt;
+
+          if (altDeg < 0) {
+            if (inGal) colAttr.setXYZ(i, 0.55, 0.14, 0.22);
+            else colAttr.setXYZ(i, 0.10, 0.22, 0.35);
+          } else if (inGal || belowMin) {
+            colAttr.setXYZ(i, 0.95, 0.25, 0.37);
+          } else {
+            colAttr.setXYZ(i, 0.22, 0.74, 0.97);
+          }
+        }
+        colAttr.needsUpdate = true;
+
+        while (dynamicGroup.children.length > 0) {
+          const obj = dynamicGroup.children.pop();
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) obj.material.dispose();
+        }
+
+        function addGalacticCurve3D(bVal, hex, opacity) {
+          const pts = [];
+          for (let l = 0; l <= 360; l += 3) {
+            const hz = galacticToHorizon(utcMs, p.lat, p.lon, l, bVal);
+            pts.push(azAltToVec3(hz.az, hz.alt, 1.006));
+          }
+          dynamicGroup.add(new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(pts),
+            new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity })
+          ));
+        }
+        addGalacticCurve3D(0, 0xfb7185, 0.95);
+        addGalacticCurve3D(threshold, 0xfda4af, 0.55);
+        addGalacticCurve3D(-threshold, 0xfda4af, 0.55);
+
+        if (p.minAlt > 0) {
+          const minPts = [];
+          for (let az = 0; az <= 360; az += 4) minPts.push(azAltToVec3(az, p.minAlt, 1.005));
+          dynamicGroup.add(new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(minPts),
+            new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.65 })
+          ));
+        }
+
+        const tVec = azAltToVec3(p.az, p.alt, 1.012);
+        dynamicGroup.add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), tVec]),
+          new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 })
+        ));
+        const tMarker = new THREE.Mesh(
+          new THREE.SphereGeometry(0.025, 16, 16),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        tMarker.position.copy(tVec);
+        dynamicGroup.add(tMarker);
+
+        const tDir = tVec.clone().normalize();
+        const refUp = Math.abs(tDir.y) < 0.95 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+        const uAxis = new THREE.Vector3().crossVectors(refUp, tDir).normalize();
+        const vAxis = new THREE.Vector3().crossVectors(tDir, uAxis).normalize();
+        const tolRad = p.tol * DEG;
+        const tolPts = [];
+        for (let k = 0; k <= 60; k++) {
+          const phi = (k / 60) * Math.PI * 2;
+          tolPts.push(
+            tDir.clone().multiplyScalar(Math.cos(tolRad))
+              .add(uAxis.clone().multiplyScalar(Math.sin(tolRad) * Math.cos(phi)))
+              .add(vAxis.clone().multiplyScalar(Math.sin(tolRad) * Math.sin(phi)))
+              .multiplyScalar(1.01)
+          );
+        }
+        dynamicGroup.add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(tolPts),
+          new THREE.LineBasicMaterial({ color: 0x22d3ee })
+        ));
+
+        const trailStep = Math.max(1, Math.floor(records.length / 240));
+        bodySummary.forEach(bItem => {
+          const isSel = bItem.name === selectedBodyName;
+          if (!p.showAllTrails && !isSel) return;
+
+          const pts = [];
+          for (let i = 0; i < bItem.trail.length; i += trailStep) {
+            const pt = bItem.trail[i];
+            pts.push(azAltToVec3(pt.az, pt.alt, isSel ? 1.016 : 1.012));
+          }
+          if (bItem.trail.length > 0 && (bItem.trail.length - 1) % trailStep !== 0) {
+            const last = bItem.trail[bItem.trail.length - 1];
+            pts.push(azAltToVec3(last.az, last.alt, isSel ? 1.016 : 1.012));
+          }
+          if (pts.length > 1) {
+            const hit = bItem.inRange.length > 0;
+            dynamicGroup.add(new THREE.Line(
+              new THREE.BufferGeometry().setFromPoints(pts),
+              new THREE.LineBasicMaterial({
+                color: new THREE.Color(bItem.color),
+                transparent: true,
+                opacity: isSel ? 1.0 : (hit ? 0.72 : 0.35),
+              })
+            ));
+          }
+        });
+
+        threeState.bodyHitMeshes = [];
+        bodySummary.forEach(bItem => {
+          const pt = bItem.trail[activeIdx];
+          if (!pt) return;
+          const isSel = bItem.name === selectedBodyName;
+          const radius = (bItem.name === '太陽' || bItem.name === '月') ? 0.032 : (isSel ? 0.028 : 0.018);
+          const pos = azAltToVec3(pt.az, pt.alt, 1.018);
+          const mesh = new THREE.Mesh(
+            new THREE.SphereGeometry(radius, 12, 12),
+            new THREE.MeshBasicMaterial({
+              color: new THREE.Color(bItem.color),
+              transparent: pt.alt < 0,
+              opacity: pt.alt < 0 ? 0.42 : 1.0,
+            })
+          );
+          mesh.position.copy(pos);
+          dynamicGroup.add(mesh);
+
+          const hitMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(Math.max(radius * 2.1, 0.055), 8, 8),
+            new THREE.MeshBasicMaterial({
+              transparent: true,
+              opacity: 0,
+              depthWrite: false,
+            })
+          );
+          hitMesh.position.copy(pos);
+          hitMesh.userData = {
+            name: bItem.name,
+            color: bItem.color,
+            az: pt.az,
+            alt: pt.alt,
+            dist: pt.dist,
+          };
+          dynamicGroup.add(hitMesh);
+          threeState.bodyHitMeshes.push(hitMesh);
+        });
+
+        renderer.render(scene, camera);
+      }
+
+      // ======================== Core Recompute & Render ========================
+      function recompute() {
+        const p = getParams();
+        elevReadout.textContent = `標高 ${p.elev.toFixed(0)}m`;
+
+        if (Number.isNaN(p.startMs) || Number.isNaN(p.endMs) || p.endMs <= p.startMs) {
+          errorBanner.textContent = '終了時刻は開始時刻より後に設定してください。';
+          errorBanner.classList.remove('hidden');
+          return;
+        }
+        const stepMs = p.stepMin * 60000;
+        const totalSteps = Math.floor((p.endMs - p.startMs) / stepMs) + 1;
+        if (totalSteps > 4320) {
+          errorBanner.textContent = 'サンプリング点数が多すぎます（最大4,320点＝1分刻みで3日間）。期間を短くするか間隔を大きくしてください。';
+          errorBanner.classList.remove('hidden');
+          return;
+        }
+        errorBanner.classList.add('hidden');
+
+        const threshold = p.avoid;
+
+        records = [];
+        for (let t = p.startMs; t <= p.endMs; t += stepMs) {
+          const gal = horizonToGalactic(t, p.lat, p.lon, p.az, p.alt);
+          const inMilkyWay = Math.abs(gal.b) <= threshold;
+          records.push({
+            t,
+            l: gal.l,
+            b: gal.b,
+            inMilkyWay,
+            observable: !inMilkyWay && p.alt >= p.minAlt,
+          });
+        }
+
+        const bodies = getActiveBodies();
+        bodySummary = bodies.map(bSpec => {
+          let minDist = Infinity;
+          let closest = null;
+          const inRange = [];
+          const trail = [];
+
+          records.forEach(r => {
+            const hz = computeBodyHorizon(bSpec, r.t, p.lat, p.lon);
+            const dist = calcAngularDistance(p.az, p.alt, hz.az, hz.alt);
+            const pt = { t: r.t, alt: hz.alt, az: hz.az, dist };
+            trail.push(pt);
+            if (dist < minDist) {
+              minDist = dist;
+              closest = pt;
+            }
+            if (dist <= p.tol) {
+              inRange.push(pt);
+            }
+          });
+
+          return {
+            name: bSpec.name,
+            color: bSpec.color,
+            minDist,
+            closest,
+            inRange,
+            trail,
+          };
+        }).sort((a, b) => a.minDist - b.minDist);
+
+        if (selectedBodyName && !bodySummary.some(b => b.name === selectedBodyName)) {
+          selectedBodyName = null;
+        }
+
+        const prevIdx = Math.min(parseInt(timeSlider.value, 10) || 0, Math.max(0, records.length - 1));
+        timeSlider.max = String(Math.max(0, records.length - 1));
+        timeSlider.value = String(prevIdx);
+
+        renderSummaries();
+        renderAtSliderIndex();
+      }
+
+      function renderSummaries() {
+        if (!records.length) {
+          intervalsContainer.innerHTML = '';
+          bodiesTableBody.innerHTML = '';
+          clearRatioReadout.textContent = '--% / --';
+          return;
+        }
+        const clearCount = records.filter(r => r.observable).length;
+        const hitCount = bodySummary.filter(b => b.inRange.length > 0).length;
+        clearRatioReadout.textContent = `${((clearCount / records.length) * 100).toFixed(0)}% / ${hitCount}天体`;
+        hitCountBadge.textContent = bodySummary.length === 0
+          ? '天体未選択'
+          : (hitCount > 0 ? `通過あり: ${hitCount}天体` : '指定範囲内の通過天体なし');
+
+        const segs = [];
+        let segStart = records[0].t;
+        let segState = records[0].inMilkyWay;
+        for (let i = 1; i < records.length; i++) {
+          if (records[i].inMilkyWay !== segState) {
+            segs.push({ start: segStart, end: records[i - 1].t, inMilkyWay: segState });
+            segStart = records[i].t;
+            segState = records[i].inMilkyWay;
+          }
+        }
+        segs.push({ start: segStart, end: records[records.length - 1].t, inMilkyWay: segState });
+
+        intervalsContainer.innerHTML = segs.map(s => {
+          const badge = s.inMilkyWay
+            ? '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 font-medium">天の川通過（回避）</span>'
+            : '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-medium">天の川なし（観測可能）</span>';
+          return `
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/60 border border-slate-800 rounded-lg px-3 py-2">
+              <span class="font-mono text-slate-200">${formatJst(s.start)} ～ ${formatJst(s.end)} JST</span>
+              ${badge}
+            </div>
+          `;
+        }).join('');
+
+        bodiesTableBody.innerHTML = bodySummary.map(item => {
+          const hit = item.inRange.length > 0;
+          const isSelected = selectedBodyName === item.name;
+          const rowClass = isSelected
+            ? 'bg-sky-950/60 cursor-pointer transition'
+            : 'hover:bg-slate-800/60 cursor-pointer transition';
+          const statusHtml = hit
+            ? `<span class="inline-block px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold mr-1.5">通過アリ</span>` +
+              `<span class="font-mono text-slate-300">${formatJst(item.inRange[0].t, 'time')}～${formatJst(item.inRange[item.inRange.length - 1].t, 'time')}</span>`
+            : `<span class="inline-block px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">通過ナシ</span>`;
+
+          return `
+            <tr data-body="${item.name}" class="${rowClass}">
+              <td class="py-2 pr-3 font-medium text-white whitespace-nowrap">
+                <span class="inline-block w-2 h-2 rounded-full mr-1.5" style="background:${item.color}"></span>${item.name}
+              </td>
+              <td class="py-2 pr-3 text-right font-mono ${hit ? 'text-amber-300 font-semibold' : 'text-slate-300'}">${item.minDist.toFixed(2)}°</td>
+              <td class="py-2 pr-3 font-mono text-slate-300 whitespace-nowrap">${formatJst(item.closest.t, 'short')}</td>
+              <td class="py-2 pr-3 font-mono text-slate-400 whitespace-nowrap">${item.closest.alt.toFixed(1)}° / ${item.closest.az.toFixed(1)}°</td>
+              <td class="py-2 whitespace-nowrap">${statusHtml}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderAtSliderIndex() {
+        if (!records.length) return;
+        const idx = Math.min(parseInt(timeSlider.value, 10) || 0, records.length - 1);
+        const rec = records[idx];
+        const p = getParams();
+
+        currentTimeLabel.textContent = `${formatJst(rec.t)} JST`;
+        galCoordReadout.textContent = `${rec.l.toFixed(1)}° / ${rec.b.toFixed(1)}°`;
+
+        if (p.alt < p.minAlt) {
+          statusBadge.textContent = `低高度 (Alt < ${p.minAlt}°)`;
+          statusBadge.className = 'px-3 py-1 text-xs font-semibold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        } else if (rec.inMilkyWay) {
+          statusBadge.textContent = '銀河面回避帯内';
+          statusBadge.className = 'px-3 py-1 text-xs font-semibold rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40';
+        } else {
+          statusBadge.textContent = '観測可能';
+          statusBadge.className = 'px-3 py-1 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        }
+
+        if (viewMode === '3d' && threeState) {
+          drawSky3D(idx, rec.t, p);
+        } else {
+          drawSkyMap(idx, rec.t, p);
+        }
+      }
+
+      function resizeCanvasToDisplaySize(canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(100, Math.round(rect.width * dpr));
+        const h = Math.max(100, Math.round(rect.height * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        return { w, h, dpr };
+      }
+
+      function skyXY(cx, cy, R, azDeg, altDeg) {
+        const rr = R * (1 - altDeg / 90);
+        const ang = (azDeg - 90) * DEG;
+        return { x: cx + rr * Math.cos(ang), y: cy + rr * Math.sin(ang) };
+      }
+
+      function drawSkyMap(activeIdx, utcMs, p) {
+        const { w, h, dpr } = resizeCanvasToDisplaySize(skyCanvas);
+        const ctx = skyCanvas.getContext('2d');
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        const cw = w / dpr;
+        const ch = h / dpr;
+        ctx.clearRect(0, 0, cw, ch);
+
+        const cx = cw / 2;
+        const cy = ch / 2;
+        const R = Math.min(cw, ch) * 0.41;
+        const threshold = p.avoid;
+
+        const azSteps = 120;
+        const altSteps = 30;
+        for (let i = 0; i < azSteps; i++) {
+          const az0 = (i / azSteps) * 360;
+          const az1 = ((i + 1) / azSteps) * 360;
+          const azMid = (az0 + az1) * 0.5;
+          for (let j = 0; j < altSteps; j++) {
+            const alt0 = (j / altSteps) * 90;
+            const alt1 = ((j + 1) / altSteps) * 90;
+            const altMid = (alt0 + alt1) * 0.5;
+            const gal = horizonToGalactic(utcMs, p.lat, p.lon, azMid, altMid);
+            const avoid = Math.abs(gal.b) <= threshold || altMid < p.minAlt;
+
+            const rOuter = R * (1 - alt0 / 90);
+            const rInner = R * (1 - alt1 / 90);
+            const t0 = (az0 - 90) * DEG;
+            const t1 = (az1 - 90) * DEG;
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, rOuter, t0, t1, false);
+            ctx.arc(cx, cy, rInner, t1, t0, true);
+            ctx.closePath();
+            ctx.fillStyle = avoid ? 'rgba(244, 63, 94, 0.34)' : 'rgba(56, 189, 248, 0.20)';
+            ctx.fill();
+          }
+        }
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+        ctx.lineWidth = 1;
+        [0, 30, 60].forEach(alt => {
+          ctx.beginPath();
+          ctx.arc(cx, cy, R * (1 - alt / 90), 0, Math.PI * 2);
+          ctx.stroke();
+        });
+
+        if (p.minAlt > 0) {
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(cx, cy, R * (1 - p.minAlt / 90), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        function drawGalacticCurve(bVal, color, width, dashed) {
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = width;
+          if (dashed) ctx.setLineDash([5, 4]);
+          let drawing = false;
+          ctx.beginPath();
+          for (let l = 0; l <= 360; l += 3) {
+            const hz = galacticToHorizon(utcMs, p.lat, p.lon, l, bVal);
+            if (hz.alt >= 0) {
+              const pt = skyXY(cx, cy, R, hz.az, hz.alt);
+              if (!drawing) { ctx.moveTo(pt.x, pt.y); drawing = true; }
+              else { ctx.lineTo(pt.x, pt.y); }
+            } else {
+              drawing = false;
+            }
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        drawGalacticCurve(0, '#fb7185', 2.0, false);
+        drawGalacticCurve(threshold, 'rgba(251, 113, 133, 0.75)', 1.1, true);
+        drawGalacticCurve(-threshold, 'rgba(251, 113, 133, 0.75)', 1.1, true);
+
+        const trailStep = Math.max(1, Math.floor(records.length / 240));
+        bodySummary.forEach(bItem => {
+          const isSel = bItem.name === selectedBodyName;
+          if (!p.showAllTrails && !isSel) return;
+          ctx.save();
+          ctx.strokeStyle = bItem.color;
+          ctx.globalAlpha = isSel ? 1.0 : (bItem.inRange.length > 0 ? 0.65 : 0.30);
+          ctx.lineWidth = isSel ? 2.0 : 1.1;
+          ctx.setLineDash([4, 3]);
+          let drawing = false;
+          ctx.beginPath();
+          for (let i = 0; i < bItem.trail.length; i += trailStep) {
+            const pt = bItem.trail[i];
+            if (pt.alt >= 0) {
+              const xy = skyXY(cx, cy, R, pt.az, pt.alt);
+              if (!drawing) { ctx.moveTo(xy.x, xy.y); drawing = true; }
+              else { ctx.lineTo(xy.x, xy.y); }
+            } else {
+              drawing = false;
+            }
+          }
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        last2DBodyPoints = [];
+        ctx.font = '10px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        bodySummary.forEach(bItem => {
+          const pt = bItem.trail[activeIdx];
+          if (!pt || pt.alt < 0) return;
+          const xy = skyXY(cx, cy, R, pt.az, pt.alt);
+          const isSel = bItem.name === selectedBodyName;
+          last2DBodyPoints.push({
+            name: bItem.name,
+            color: bItem.color,
+            x: xy.x,
+            y: xy.y,
+            az: pt.az,
+            alt: pt.alt,
+            dist: pt.dist,
+          });
+          ctx.fillStyle = bItem.color;
+          ctx.beginPath();
+          ctx.arc(xy.x, xy.y, bItem.name === '太陽' || bItem.name === '月' ? 5 : (isSel ? 4.8 : 3.2), 0, Math.PI * 2);
+          ctx.fill();
+          if (isSel || pt.dist <= p.tol || bItem.name === '太陽' || bItem.name === '月') {
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillText(bItem.name, xy.x + 6, xy.y);
+          }
+        });
+
+        const txy = skyXY(cx, cy, R, p.az, p.alt);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.85)';
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(txy.x, txy.y, (p.tol / 90) * R, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(txy.x - 7, txy.y);
+        ctx.lineTo(txy.x + 7, txy.y);
+        ctx.moveTo(txy.x, txy.y - 7);
+        ctx.lineTo(txy.x, txy.y + 7);
+        ctx.stroke();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '600 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('N (0°)', cx, cy - R - 13);
+        ctx.fillText('S (180°)', cx, cy + R + 13);
+        ctx.fillText('E', cx + R + 13, cy);
+        ctx.fillText('W', cx - R - 13, cy);
+
+        ctx.restore();
+      }
+
+      // ======================== Inquiry Form ========================
+      const inquiryForm = document.getElementById('inquiryForm');
+      const inqMessage = document.getElementById('inqMessage');
+      const inqFeedback = document.getElementById('inqFeedback');
+      const inqSubmitBtn = document.getElementById('inqSubmitBtn');
+      const INQUIRY_ENDPOINT = 'https://script.google.com/macros/s/AKfycbx1YEOismBHmk19OxOuz03qerRb0Gl_Dxk-yUawv6o1AlXc8nasC2Qf-ptxdBsUhpr1Bw/exec';
+
+      // ---- Voice Input (Web Speech API) ----
+      const voiceInputBtn = document.getElementById('voiceInputBtn');
+      const voiceInputLabel = document.getElementById('voiceInputLabel');
+      const voiceStatus = document.getElementById('voiceStatus');
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+      let isListening = false;
+      let baseTextAtStart = '';
+      let finalTranscript = '';
+
+      function setVoiceStatus(msg, tone) {
+        if (!voiceStatus) return;
+        if (!msg) {
+          voiceStatus.classList.add('hidden');
+          return;
+        }
+        voiceStatus.textContent = msg;
+        const colorCls = tone === 'error'
+          ? 'text-rose-400'
+          : (tone === 'listening' ? 'text-amber-300' : 'text-sky-300');
+        voiceStatus.className = 'text-xs mt-1 ' + colorCls;
+      }
+
+      function updateVoiceBtnState(listening) {
+        isListening = listening;
+        if (!voiceInputBtn || !voiceInputLabel) return;
+        if (listening) {
+          voiceInputLabel.textContent = '停止する';
+          voiceInputBtn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md bg-rose-900/80 hover:bg-rose-800 text-rose-100 border border-rose-600/80 transition animate-pulse';
+        } else {
+          voiceInputLabel.textContent = '音声入力';
+          voiceInputBtn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition';
+        }
+      }
+
+      if (voiceInputBtn) {
+        voiceInputBtn.addEventListener('click', () => {
+          if (!SpeechRec) {
+            setVoiceStatus('このブラウザは音声入力に対応していません（Chrome / Edge / Safari をご利用ください）。', 'error');
+            return;
+          }
+          if (isListening && recognition) {
+            recognition.stop();
+            return;
+          }
+          try {
+            recognition = new SpeechRec();
+            recognition.lang = 'ja-JP';
+            recognition.interimResults = true;
+            recognition.continuous = true;
+            baseTextAtStart = inqMessage.value;
+            if (baseTextAtStart && !baseTextAtStart.endsWith('\n') && !baseTextAtStart.endsWith(' ')) {
+              baseTextAtStart += ' ';
+            }
+            finalTranscript = '';
+
+            recognition.onstart = () => {
+              updateVoiceBtnState(true);
+              setVoiceStatus('音声を認識中です... 話し終えたら「停止する」を押してください。', 'listening');
+            };
+
+            recognition.onresult = event => {
+              let interim = '';
+              for (let i = event.resultIndex; i < event.results.length; i++) {
+                const res = event.results[i];
+                if (res.isFinal) {
+                  finalTranscript += res[0].transcript;
+                } else {
+                  interim += res[0].transcript;
+                }
+              }
+              inqMessage.value = baseTextAtStart + finalTranscript + interim;
+            };
+
+            recognition.onerror = event => {
+              let msg = '音声認識でエラーが発生しました。';
+              if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                msg = 'マイクの利用が許可されていません。ブラウザの設定を確認してください。';
+              } else if (event.error === 'no-speech') {
+                msg = '音声が検出されませんでした。もう一度お試しください。';
+              } else if (event.error === 'audio-capture') {
+                msg = 'マイクが見つかりません。接続状況を確認してください。';
+              }
+              setVoiceStatus(msg, 'error');
+              updateVoiceBtnState(false);
+            };
+
+            recognition.onend = () => {
+              updateVoiceBtnState(false);
+              if (voiceStatus && voiceStatus.classList.contains('text-amber-300')) {
+                setVoiceStatus('音声入力を停止しました。必要に応じてテキストを修正してから送信できます。', 'info');
+              }
+            };
+
+            recognition.start();
+          } catch (err) {
+            updateVoiceBtnState(false);
+            setVoiceStatus('音声入力を開始できませんでした（HTTPS環境・マイク権限をご確認ください）。', 'error');
+          }
+        });
+      }
+
+      inquiryForm.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (isListening && recognition) {
+          recognition.stop();
+        }
+        const messageText = inqMessage.value.trim();
+        if (!messageText) return;
+
+        if (inqSubmitBtn) {
+          inqSubmitBtn.disabled = true;
+          inqSubmitBtn.textContent = '送信中...';
+        }
+        inqFeedback.classList.add('hidden');
+        inqFeedback.classList.remove('text-rose-400', 'text-emerald-400');
+
+        // Apps Script の index.html 上で開かれている場合は google.script.run を優先使用
+        if (window.google && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(() => {
+              inquiryForm.reset();
+              inqFeedback.textContent = '送信しました。スプレッドシート記録と通知メール送信が完了しました。';
+              inqFeedback.classList.add('text-emerald-400');
+              inqFeedback.classList.remove('hidden');
+              setTimeout(() => inqFeedback.classList.add('hidden'), 5000);
+              if (inqSubmitBtn) {
+                inqSubmitBtn.disabled = false;
+                inqSubmitBtn.textContent = '送信する';
+              }
+            })
+            .withFailureHandler(err => {
+              inqFeedback.textContent = '送信に失敗しました: ' + (err && err.message ? err.message : 'Apps Script設定を確認してください');
+              inqFeedback.classList.add('text-rose-400');
+              inqFeedback.classList.remove('hidden');
+              if (inqSubmitBtn) {
+                inqSubmitBtn.disabled = false;
+                inqSubmitBtn.textContent = '送信する';
+              }
+            })
+            .saveMessage(messageText);
+          return;
+        }
+
+        try {
+          await fetch(INQUIRY_ENDPOINT, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ message: messageText }),
+          });
+          inquiryForm.reset();
+          inqFeedback.textContent = '送信しました。ありがとうございました。';
+          inqFeedback.classList.add('text-emerald-400');
+          inqFeedback.classList.remove('hidden');
+          setTimeout(() => inqFeedback.classList.add('hidden'), 5000);
+        } catch (err) {
+          inqFeedback.textContent = '外部送信に失敗しました（ネットワーク状態やURL設定をご確認ください）。';
+          inqFeedback.classList.add('text-rose-400');
+          inqFeedback.classList.remove('hidden');
+        } finally {
+          if (inqSubmitBtn) {
+            inqSubmitBtn.disabled = false;
+            inqSubmitBtn.textContent = '送信する';
+          }
+        }
+      });
+
+      // ======================== View / Tabs / Controls ========================
+      function setViewMode(mode) {
+        viewMode = mode;
+        if (mode === '3d' && threeState) {
+          sky3dWrapper.classList.remove('hidden');
+          sky2dWrapper.classList.add('hidden');
+          view3dBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-sky-600 text-white transition';
+          view2dBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+        } else {
+          sky2dWrapper.classList.remove('hidden');
+          sky3dWrapper.classList.add('hidden');
+          view2dBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-sky-600 text-white transition';
+          view3dBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+        }
+        renderAtSliderIndex();
+      }
+      view3dBtn.addEventListener('click', () => setViewMode('3d'));
+      view2dBtn.addEventListener('click', () => setViewMode('2d'));
+
+      tabBodiesBtn.addEventListener('click', () => {
+        bodiesPanel.classList.remove('hidden');
+        mwPanel.classList.add('hidden');
+        tabBodiesBtn.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-sky-600 text-white transition';
+        tabMwBtn.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+      });
+      tabMwBtn.addEventListener('click', () => {
+        mwPanel.classList.remove('hidden');
+        bodiesPanel.classList.add('hidden');
+        tabMwBtn.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-sky-600 text-white transition';
+        tabBodiesBtn.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+      });
+
+      bodiesTableBody.addEventListener('click', e => {
+        const row = e.target.closest('tr[data-body]');
+        if (!row) return;
+        const name = row.dataset.body;
+        selectedBodyName = (selectedBodyName === name) ? null : name;
+        selectedTrailNote.textContent = selectedBodyName
+          ? `強調表示中: ${selectedBodyName}（もう一度クリックすると解除）`
+          : '右下の天体サマリー行をクリックすると、その天体の軌跡を強調表示します';
+        renderSummaries();
+        renderAtSliderIndex();
+      });
+
+      let draggingSky = false;
+      function pickFromSkyEvent(e) {
+        const rect = skyCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left - rect.width / 2;
+        const y = e.clientY - rect.top - rect.height / 2;
+        const R = Math.min(rect.width, rect.height) * 0.41;
+        const dist = Math.hypot(x, y);
+        const alt = Math.max(0, Math.min(90, 90 * (1 - dist / R)));
+        let az = Math.atan2(y, x) * RAD + 90;
+        az = ((az % 360) + 360) % 360;
+        azInput.value = az.toFixed(0);
+        altInput.value = alt.toFixed(1);
+        syncAllSlidersFromInputs();
+        recompute();
+      }
+
+      skyCanvas.addEventListener('pointerdown', e => {
+        draggingSky = true;
+        skyCanvas.setPointerCapture(e.pointerId);
+        pickFromSkyEvent(e);
+      });
+      skyCanvas.addEventListener('pointermove', e => {
+        if (draggingSky) {
+          sky2dTooltip.classList.add('hidden');
+          pickFromSkyEvent(e);
+          return;
+        }
+        const rect = skyCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        let hit = null;
+        let bestD = 14;
+        for (const bp of last2DBodyPoints) {
+          const d = Math.hypot(mx - bp.x, my - bp.y);
+          if (d < bestD) { bestD = d; hit = bp; }
+        }
+        if (hit) {
+          sky2dTooltip.innerHTML = formatBodyTooltipHtml(hit);
+          positionTooltip(sky2dTooltip, sky2dWrapper, e.clientX, e.clientY);
+        } else {
+          sky2dTooltip.classList.add('hidden');
+        }
+      });
+      skyCanvas.addEventListener('pointerleave', () => {
+        sky2dTooltip.classList.add('hidden');
+      });
+      skyCanvas.addEventListener('pointerup', () => { draggingSky = false; });
+      skyCanvas.addEventListener('pointercancel', () => { draggingSky = false; });
+
+      [startInput, endInput, stepSelect]
+        .forEach(el => el.addEventListener('input', recompute));
+
+      showAllTrailsCheck.addEventListener('input', renderAtSliderIndex);
+      timeSlider.addEventListener('input', renderAtSliderIndex);
+
+      playBtn.addEventListener('click', () => {
+        if (playTimer) {
+          clearInterval(playTimer);
+          playTimer = null;
+          return;
+        }
+        playTimer = setInterval(() => {
+          if (!records.length) return;
+          const stepAdvance = Math.max(1, Math.floor(records.length / 120));
+          const next = (parseInt(timeSlider.value, 10) + stepAdvance) % records.length;
+          timeSlider.value = String(next);
+          renderAtSliderIndex();
+        }, 90);
+      });
+
+      function showGeoStatus(msg, isError) {
+        if (!geoStatus) return;
+        geoStatus.textContent = msg;
+        geoStatus.className = 'text-xs mt-1.5 ' + (isError ? 'text-rose-400' : 'text-emerald-400');
+      }
+
+      document.querySelectorAll('.site-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [lat, lon, elev, name] = btn.dataset.site.split(',');
+          latInput.value = lat;
+          lonInput.value = lon;
+          elevInput.value = elev;
+          siteNameInput.value = name;
+          if (geoStatus) geoStatus.classList.add('hidden');
+          syncAllSlidersFromInputs();
+          recompute();
+        });
+      });
+
+      if (useGeoBtn) {
+        useGeoBtn.addEventListener('click', () => {
+          if (!navigator.geolocation) {
+            showGeoStatus('このブラウザは位置情報の取得に対応していません。手動で入力してください。', true);
+            return;
+          }
+          useGeoBtn.disabled = true;
+          useGeoBtn.textContent = '取得中...';
+          showGeoStatus('現在地を取得しています...', false);
+          navigator.geolocation.getCurrentPosition(
+            pos => {
+              const { latitude, longitude, altitude } = pos.coords;
+              siteNameInput.value = '現在地';
+              latInput.value = latitude.toFixed(6);
+              lonInput.value = longitude.toFixed(6);
+              if (typeof altitude === 'number' && !Number.isNaN(altitude)) {
+                elevInput.value = Math.max(0, Math.round(altitude));
+                showGeoStatus(`現在地を反映しました（北緯 ${latitude.toFixed(4)}° / 東経 ${longitude.toFixed(4)}° / 標高 ${Math.round(Math.max(0, altitude))}m）`, false);
+              } else {
+                showGeoStatus(`現在地を反映しました（北緯 ${latitude.toFixed(4)}° / 東経 ${longitude.toFixed(4)}°）。標高は端末から取得できないため現在値を維持しています。`, false);
+              }
+              syncAllSlidersFromInputs();
+              recompute();
+              useGeoBtn.disabled = false;
+              useGeoBtn.textContent = '📍 現在地を参照';
+            },
+            err => {
+              let msg = '現在地を取得できませんでした。位置情報の許可設定を確認してください。';
+              if (err && err.code === 1) msg = '位置情報の利用が許可されていません。ブラウザの設定を確認してください。';
+              else if (err && err.code === 2) msg = '現在地を特定できませんでした。電波状況などを確認してください。';
+              else if (err && err.code === 3) msg = '位置情報の取得がタイムアウトしました。';
+              showGeoStatus(msg, true);
+              useGeoBtn.disabled = false;
+              useGeoBtn.textContent = '📍 現在地を参照';
+            },
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+          );
+        });
+      }
+
+      document.querySelectorAll('.dir-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [az, alt] = btn.dataset.dir.split(',');
+          azInput.value = az;
+          altInput.value = alt;
+          syncAllSlidersFromInputs();
+          recompute();
+        });
+      });
+
+      extend6hBtn.addEventListener('click', () => {
+        const endMs = parseJstLocal(endInput.value);
+        if (!Number.isNaN(endMs)) {
+          endInput.value = toDatetimeLocalJst(endMs + 6 * 3600000);
+          recompute();
+        }
+      });
+      extend24hBtn.addEventListener('click', () => {
+        const endMs = parseJstLocal(endInput.value);
+        if (!Number.isNaN(endMs)) {
+          endInput.value = toDatetimeLocalJst(endMs + 24 * 3600000);
+          recompute();
+        }
+      });
+
+      resetDefaultsBtn.addEventListener('click', () => {
+        siteNameInput.value = 'スワリカ';
+        latInput.value = '36.006687';
+        lonInput.value = '138.185212';
+        elevInput.value = '900';
+        startInput.value = '2027-01-01T00:00';
+        endInput.value = '2027-01-02T00:00';
+        stepSelect.value = '5';
+        azInput.value = '120';
+        altInput.value = '21';
+        tolInput.value = '10';
+        avoidInput.value = '20';
+        minAltInput.value = '15';
+        ALL_BODIES.forEach(b => enabledBodyNames.add(b.name));
+        syncAllSlidersFromInputs();
+        renderBodyCheckboxes();
+        recompute();
+      });
+      recomputeBtn.addEventListener('click', recompute);
+
+      window.addEventListener('resize', renderAtSliderIndex);
+
+      threeState = initThreeScene();
+      if (!threeState) {
+        setViewMode('2d');
+        view3dBtn.classList.add('hidden');
+      }
+      renderBodyCheckboxes();
+      recompute();
+    })();
+  </script>
+</body>
+</html>
